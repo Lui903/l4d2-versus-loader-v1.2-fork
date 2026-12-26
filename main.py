@@ -14,6 +14,7 @@ import l4d2_sidebar
 import l4d2_state
 import l4d2_ui as ui
 from l4d2_app_config import (
+    DEFAULT_WINDOW_HEIGHT,
     DEFAULT_WINDOW_WIDTH,
     cfg_path as _cfg_path,
     dbg,
@@ -465,6 +466,7 @@ def main(page: ft.Page):
         refresh_list()
 
     list_view = ft.ListView(spacing=6, expand=True,
+                            scroll=ft.ScrollMode.AUTO,
                             padding=ft.Padding.only(right=4))
 
     main_pane = make_pane(178, 244, page)
@@ -473,6 +475,7 @@ def main(page: ft.Page):
     copy_id_button_ref = [None]
     detail_status_ref = [None]
     detail_fav_ref = [None]
+    detail_refresh_ref = [None]
     footer_left_text = ft.Text("Listo", size=12, color=ACCENT,
                                weight=ft.FontWeight.W_600)
     footer_selection_text = ft.Text("Sin selección", size=12, color=TEXT_DIM)
@@ -789,6 +792,8 @@ def main(page: ft.Page):
             is_fav = bool(addon and addon["id"] in state["favs"])
             detail_fav_ref[0].content.value = "★" if is_fav else "☆"
             detail_fav_ref[0].content.color = AMBER if is_fav else TEXT_DIM
+        if detail_refresh_ref[0]:
+            detail_refresh_ref[0]()
 
     def collect_health_snapshot(refresh_running=False):
         return diagnostics.collect_health_snapshot(
@@ -3385,18 +3390,20 @@ def main(page: ft.Page):
         on_copy_id=copy_addon_id,
         on_toggle_fav=toggle_fav,
         get_current_addon=displayed_preview_addon,
+        on_tab_change=safe_update,
     )
     workshop_button_ref[0] = detail_parts["workshop_button"]
     folder_button_ref[0] = detail_parts["folder_button"]
     copy_id_button_ref[0] = detail_parts["copy_id_button"]
     detail_status_ref[0] = detail_parts["status"]
     detail_fav_ref[0] = detail_parts["favorite"]
+    detail_refresh_ref[0] = detail_parts["refresh"]
     preview_panel = detail_parts["panel"]
 
     center_wrap = ft.Container(
         content=ft.Row([center_column, preview_panel], expand=True,
                        spacing=12,
-                       vertical_alignment=ft.CrossAxisAlignment.START),
+                       vertical_alignment=ft.CrossAxisAlignment.STRETCH),
         expand=True,
     )
 
@@ -3443,7 +3450,20 @@ def main(page: ft.Page):
             ),
         ],
         expand=True, spacing=0,
+        vertical_alignment=ft.CrossAxisAlignment.STRETCH,
     )
+
+    app_content = ft.Stack(
+        [main_row, toast_wrapper, modal_wrap],
+        width=DEFAULT_WINDOW_WIDTH,
+        height=DEFAULT_WINDOW_HEIGHT,
+    )
+    app_canvas = ft.Container(
+        content=app_content,
+        width=DEFAULT_WINDOW_WIDTH,
+        height=DEFAULT_WINDOW_HEIGHT,
+    )
+    app_root = ft.Stack([app_canvas], expand=True)
 
     def shutdown(e=None):
         if state["_closing"]:
@@ -3463,10 +3483,15 @@ def main(page: ft.Page):
 
     def apply_responsive_layout():
         width = float(getattr(page, "width", None) or DEFAULT_WINDOW_WIDTH)
+        height = float(getattr(page, "height", None) or DEFAULT_WINDOW_HEIGHT)
         compact = width < 1000
         sidebar_holder.padding = 14 if compact else 18
         sidebar_holder.content.width = 172 if compact else 190
         preview_panel.width = 268 if compact else 286
+        app_content.width = width
+        app_content.height = height
+        app_canvas.width = width
+        app_canvas.height = height
 
     def resize_changed(e=None):
         pending = state.get("_resize_task")
@@ -3501,7 +3526,7 @@ def main(page: ft.Page):
         pass
 
     header_actions.content = build_header_actions()
-    page.add(ft.Stack([main_row, toast_wrapper, modal_wrap], expand=True))
+    page.add(app_root)
     if startup_warning:
         notify(startup_warning, "warn")
     apply_responsive_layout()
