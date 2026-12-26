@@ -1,5 +1,8 @@
+import os
+
 import flet as ft
 
+import l4d2_core as core
 from l4d2_theme import ACCENT, BG, BORDER, SURFACE_2, TEXT, TEXT_DIM
 
 
@@ -20,7 +23,8 @@ def _detail_action_button(text, icon, on_click, primary=False):
 
 
 def build_detail_panel(main_pane, on_open_workshop, on_open_folder,
-                       on_copy_id, on_toggle_fav, get_current_addon):
+                       on_copy_id, on_toggle_fav, get_current_addon,
+                       on_tab_change=None):
     workshop_button = _detail_action_button(
         "Workshop",
         (ft.Icons.OPEN_IN_NEW if hasattr(ft.Icons, "OPEN_IN_NEW")
@@ -67,6 +71,107 @@ def build_detail_panel(main_pane, on_open_workshop, on_open_folder,
             on_toggle_fav(get_current_addon()) if get_current_addon() else None
         ),
     )
+
+    selected_tab = ["Información"]
+    tab_content = ft.ListView(
+        expand=True,
+        spacing=7,
+        padding=ft.Padding.only(top=8, bottom=8, right=4),
+        scroll=ft.ScrollMode.AUTO,
+    )
+    tabs = {}
+
+    def build_tab_content(name):
+        addon = get_current_addon()
+        if not addon:
+            return [ft.Text("Selecciona un addon para ver sus detalles.",
+                            size=12, color=TEXT_DIM)]
+
+        if name == "Información":
+            return [
+                ft.Text("Descripción", size=12, color=TEXT,
+                        weight=ft.FontWeight.W_700),
+                main_pane["desc"],
+                ft.Container(height=2),
+                workshop_button,
+                folder_button,
+                copy_id_button,
+            ]
+
+        if name == "Archivos":
+            path = addon.get("path") or ""
+            return [
+                ft.Text("Archivo instalado", size=12, color=TEXT,
+                        weight=ft.FontWeight.W_700),
+                ft.Text(os.path.basename(path) or "No disponible",
+                        size=12, color=TEXT),
+                ft.Text(path or "No hay una ruta local disponible.",
+                        size=11, color=TEXT_DIM, max_lines=3,
+                        overflow=ft.TextOverflow.ELLIPSIS),
+                ft.Text("Tamaño: %s" % core.fmt_size(addon.get("size", 0)),
+                        size=11, color=TEXT_DIM),
+                ft.Text("Tipo: %s" % addon.get("type", "MOD"),
+                        size=11, color=TEXT_DIM),
+                folder_button,
+            ]
+
+        if name == "Capturas":
+            source = addon.get("preview_local") or addon.get("_preview_url")
+            details = [
+                ft.Text("Vista previa de Workshop", size=12, color=TEXT,
+                        weight=ft.FontWeight.W_700),
+            ]
+            if source:
+                details.append(ft.Image(
+                    src=source,
+                    width=240,
+                    height=180,
+                    fit=ft.BoxFit.CONTAIN,
+                    border_radius=8,
+                ))
+                details.append(ft.Text(
+                    "Vista previa principal del addon; no hay capturas "
+                    "adicionales disponibles.",
+                    size=11,
+                    color=TEXT_DIM,
+                ))
+            else:
+                details.append(ft.Text(
+                    "Este addon no tiene capturas disponibles.",
+                    size=11,
+                    color=TEXT_DIM,
+                ))
+            return details
+
+        return []
+
+    def refresh_tab_content():
+        tab_content.controls = build_tab_content(selected_tab[0])
+
+    def select_tab(name):
+        selected_tab[0] = name
+        for tab_name, tab in tabs.items():
+            active = tab_name == name
+            tab.content.color = ACCENT if active else TEXT_DIM
+            tab.content.weight = (ft.FontWeight.W_700 if active
+                                  else ft.FontWeight.NORMAL)
+            tab.border = (ft.Border.only(
+                bottom=ft.BorderSide(2, ACCENT)) if active else None)
+        refresh_tab_content()
+        if on_tab_change:
+            on_tab_change()
+
+    for name in ("Información", "Archivos", "Capturas"):
+        tabs[name] = ft.Container(
+            content=ft.Text(name, size=12, color=TEXT_DIM),
+            padding=ft.Padding.only(bottom=8),
+            on_click=lambda e, tab_name=name: select_tab(tab_name),
+            ink=True,
+            tooltip=name,
+        )
+    tab_row = ft.Row(list(tabs.values()), spacing=18)
+    refresh_tab_content()
+
     panel = ft.Container(
         content=ft.Column(
             [
@@ -84,34 +189,12 @@ def build_detail_panel(main_pane, on_open_workshop, on_open_folder,
                     spacing=8,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
-                ft.Container(
-                    content=ft.Row(
-                        [
-                            ft.Container(
-                                content=ft.Text("Información", size=12,
-                                                color=ACCENT,
-                                                weight=ft.FontWeight.W_700),
-                                border=ft.Border.only(
-                                    bottom=ft.BorderSide(2, ACCENT)),
-                                padding=ft.Padding.only(bottom=8),
-                            ),
-                            ft.Text("Archivos", size=12, color=TEXT_DIM),
-                            ft.Text("Capturas", size=12, color=TEXT_DIM),
-                        ],
-                        spacing=18,
-                    ),
-                    padding=ft.Padding.only(top=8),
-                ),
+                ft.Container(content=tab_row, padding=ft.Padding.only(top=8)),
                 ft.Divider(color=BORDER, height=1),
-                ft.Text("Descripción", size=12, color=TEXT,
-                        weight=ft.FontWeight.W_700),
-                main_pane["desc"],
-                ft.Container(height=2),
-                workshop_button,
-                folder_button,
-                copy_id_button,
+                tab_content,
             ],
             spacing=7,
+            expand=True,
         ),
         width=286,
         padding=12,
@@ -126,4 +209,7 @@ def build_detail_panel(main_pane, on_open_workshop, on_open_folder,
         "copy_id_button": copy_id_button,
         "status": status,
         "favorite": favorite,
+        "tabs": tabs,
+        "tab_content": tab_content,
+        "refresh": refresh_tab_content,
     }

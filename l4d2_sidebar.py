@@ -211,19 +211,8 @@ def build_sidebar(state, health_snapshot, icon_path, on_play, on_nav,
         ink=True,
     )
 
-    return ft.Column(
+    navigation = ft.ListView(
         [
-            logo,
-            ft.FilledButton(
-                "JUGAR",
-                icon=(ft.Icons.PLAY_ARROW if hasattr(ft.Icons, "PLAY_ARROW")
-                      else "\u25B6"),
-                on_click=on_play,
-                style=ft.ButtonStyle(
-                    bgcolor=ACCENT, color=BG,
-                    shape=ft.RoundedRectangleBorder(radius=8)),
-            ),
-            ft.Container(height=10),
             build_nav_item(
                 "Mods",
                 "mods",
@@ -267,8 +256,30 @@ def build_sidebar(state, health_snapshot, icon_path, on_play, on_nav,
                 on_toggle_vision,
                 subtle=True,
             ),
-            ft.Container(expand=True),
+        ],
+        spacing=6,
+        expand=True,
+        padding=0,
+        scroll=ft.ScrollMode.AUTO,
+    )
+
+    return ft.Column(
+        [
+            logo,
+            ft.FilledButton(
+                "JUGAR",
+                icon=(ft.Icons.PLAY_ARROW if hasattr(ft.Icons, "PLAY_ARROW")
+                      else "\u25B6"),
+                on_click=on_play,
+                style=ft.ButtonStyle(
+                    bgcolor=ACCENT, color=BG,
+                    shape=ft.RoundedRectangleBorder(radius=8)),
+            ),
+            ft.Container(height=10),
+            navigation,
             tiktok_footer,
         ],
-        spacing=6, width=190,
+        spacing=6,
+        width=190,
+        expand=True,
     )
